@@ -447,14 +447,6 @@ $total_amount = $subtotal + $delivery_fee + $tax_amount;
         </h1>
         <p class="success-subtitle">Thank you for your order. We're preparing your food with care.</p>
         
-        <!-- Delivery Info -->
-        <div class="delivery-info">
-            <div class="delivery-time">
-                <i class="fas fa-clock"></i> Estimated Delivery: <?php echo $delivery_time; ?>
-            </div>
-            <p>We'll notify you when your order is on the way.</p>
-        </div>
-        
         <?php if (!empty($error)): ?>
             <div class="error-message">
                 <i class="fas fa-exclamation-circle"></i> <?php echo $error; ?>
@@ -561,10 +553,7 @@ $total_amount = $subtotal + $delivery_fee + $tax_amount;
                 </a>
             </div>
             <div style="text-align: center; margin: 20px 0;">
-    <a href="order_tracking.php?order_id=<?php echo $order_id; ?>" class="btn btn-primary">
-        <i class="fas fa-map-marker-alt"></i> Track Your Order Live
-    </a>
-</div>
+      </div>
             <!-- Support Info -->
             <div style="margin-top: 30px; padding: 20px; background: #f8f5f2; border-radius: 8px;">
                 <h3 style="margin-bottom: 10px;"><i class="fas fa-headset"></i> Need Help?</h3>

@@ -39,17 +39,12 @@ if (isset($_SESSION['cart'])) {
 }
 
 // Handle form submission
-// Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name']);
     $email = trim($_POST['email']);
     $phone = trim($_POST['phone']);
     $delivery_address = trim($_POST['delivery_address']);
     $payment_method = $_POST['payment_method'];
-    
-    // Get coordinates from map
-    $delivery_lat = $_POST['delivery_lat'] ?? null;
-    $delivery_lng = $_POST['delivery_lng'] ?? null;
     
     // Validation
     $errors = [];
@@ -64,12 +59,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->beginTransaction();
             
-            // Insert order with coordinates and status
+            // Insert order with status
             $stmt = $pdo->prepare("
-                INSERT INTO orders (user_id, total_amount, delivery_address, payment_method, phone, order_date, delivery_lat, delivery_lng, order_status) 
-                VALUES (?, ?, ?, ?, ?, NOW(), ?, ?, 'confirmed')
+                INSERT INTO orders (user_id, total_amount, delivery_address, payment_method, phone, order_date, order_status) 
+                VALUES (?, ?, ?, ?, ?, NOW(), 'confirmed')
             ");
-            $stmt->execute([$_SESSION['user_id'], $total_amount, $delivery_address, $payment_method, $phone, $delivery_lat, $delivery_lng]);
+            $stmt->execute([$_SESSION['user_id'], $total_amount, $delivery_address, $payment_method, $phone]);
             $order_id = $pdo->lastInsertId();
             
             // Insert order items with menu_item_id instead of product_id
@@ -113,11 +108,9 @@ if (isset($_SESSION['cart'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Checkout - WhisperBite</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <!-- Add Khalti Script -->
-<script src="https://khalti.s3.ap-south-1.amazonaws.com/KPG/dist/2020.12.17.0.0.0/khalti-checkout.iffe.js"></script>
+    <script src="https://khalti.s3.ap-south-1.amazonaws.com/KPG/dist/2020.12.17.0.0.0/khalti-checkout.iffe.js"></script>
     <style>
-        
         * {
             margin: 0;
             padding: 0;
@@ -347,22 +340,6 @@ if (isset($_SESSION['cart'])) {
                 text-align: center;
             }
         }
-         .map-container {
-        height: 300px;
-        margin-bottom: 20px;
-        border-radius: 10px;
-        overflow: hidden;
-        border: 2px solid #e0e0e0;
-    }
-    #delivery-map {
-        height: 100%;
-        width: 100%;
-    }
-    .map-help {
-        font-size: 0.9rem;
-        color: #666;
-        margin-bottom: 10px;
-    }
     </style>
 </head>
 <body>
@@ -428,13 +405,10 @@ if (isset($_SESSION['cart'])) {
                             </div>
                             
                             <div class="form-group">
-    <label for="delivery_address" class="form-label">Delivery Address *</label>
-   
-    <textarea class="form-control" id="delivery_address" name="delivery_address" rows="3" required 
-              placeholder="Enter your complete delivery address"><?php echo isset($_POST['delivery_address']) ? htmlspecialchars($_POST['delivery_address']) : ''; ?></textarea>
-    <input type="hidden" id="delivery_lat" name="delivery_lat">
-    <input type="hidden" id="delivery_lng" name="delivery_lng">
-</div>
+                                <label for="delivery_address" class="form-label">Delivery Address *</label>
+                                <textarea class="form-control" id="delivery_address" name="delivery_address" rows="3" required 
+                                          placeholder="Enter your complete delivery address"><?php echo isset($_POST['delivery_address']) ? htmlspecialchars($_POST['delivery_address']) : ''; ?></textarea>
+                            </div>
                         </div>
                     </div>
                     
@@ -492,7 +466,8 @@ if (isset($_SESSION['cart'])) {
                         </div>
                     </div>
                     
-                  <button type="button" id="place-order-btn" class="btn btn-primary btn-lg w-100">Place Order</button>
+                    <button type="button" id="place-order-btn" class="btn btn-primary btn-lg w-100">Place Order</button>
+                </form>
             </div>
             
             <div class="col-md-4">

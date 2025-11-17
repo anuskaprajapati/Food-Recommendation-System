@@ -1,220 +1,422 @@
 <?php
+session_start();
 require_once 'config.php';
-requireAdmin();
 
-// Handle menu item actions
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['add_item'])) {
-        $name = $_POST['name'];
-        $description = $_POST['description'];
-        $price = $_POST['price'];
-        $category = $_POST['category'];
-        $image = $_POST['image'];
-        
-        $stmt = $pdo->prepare("INSERT INTO menu_items (name, description, price, category, image) VALUES (?, ?, ?, ?, ?)");
-        $stmt->execute([$name, $description, $price, $category, $image]);
+// Get all available menu items
+$menu_items = $pdo->query("SELECT * FROM menu_items WHERE is_available = 1 ORDER BY category, name")->fetchAll(PDO::FETCH_ASSOC);
+
+// Get cart count for header
+$total_items = 0;
+if (isset($_SESSION['cart'])) {
+    foreach ($_SESSION['cart'] as $item) {
+        $total_items += $item['quantity'];
     }
-    elseif (isset($_POST['update_item'])) {
-        $id = $_POST['id'];
-        $name = $_POST['name'];
-        $description = $_POST['description'];
-        $price = $_POST['price'];
-        $category = $_POST['category'];
-        $image = $_POST['image'];
-        $is_available = isset($_POST['is_available']) ? 1 : 0;
-        
-        $stmt = $pdo->prepare("UPDATE menu_items SET name=?, description=?, price=?, category=?, image=?, is_available=? WHERE id=?");
-        $stmt->execute([$name, $description, $price, $category, $image, $is_available, $id]);
-    }
-    elseif (isset($_POST['delete_item'])) {
-        $id = $_POST['id'];
-        $stmt = $pdo->prepare("DELETE FROM menu_items WHERE id = ?");
-        $stmt->execute([$id]);
-    }
-    
-    header("Location: menu.php");
-    exit();
 }
-
-$menu_items = $pdo->query("SELECT * FROM menu_items ORDER BY category, name")->fetchAll(PDO::FETCH_ASSOC);
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manage Menu - WhisperBite Admin</title>
+    <title>Menu - WhisperBite</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        .sidebar { background: #343a40; color: white; height: 100vh; position: fixed; }
-        .sidebar .nav-link { color: #adb5bd; padding: 15px 20px; border-left: 4px solid transparent; }
-        .sidebar .nav-link:hover, .sidebar .nav-link.active { color: white; background: #495057; border-left-color: #e65100; }
-        .main-content { margin-left: 250px; padding: 20px; }
-        .item-image { width: 60px; height: 60px; object-fit: cover; border-radius: 8px; }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Times New Roman', Times, serif;
+        }
+        
+        body {
+            background-color: #f8f5f2;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        /* Header Styles */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 50px;
+            background: #f8f5f2;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            color: #e65100;
+            letter-spacing: 1px;
+        }
+        
+        header nav a {
+            margin: 0 15px;
+            text-decoration: none;
+            color: #333;
+            font-weight: 500;
+            transition: color 0.3s;
+        }
+        
+        header nav a:hover {
+            color: #e65100;
+        }
+        
+        .cart-count {
+            background: #e65100;
+            color: white;
+            border-radius: 50%;
+            padding: 2px 6px;
+            font-size: 12px;
+            position: relative;
+            top: -10px;
+            left: -5px;
+        }
+        
+        .menu-container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+        
+        .menu-title {
+            font-size: 32px;
+            margin-bottom: 30px;
+            color: #333;
+            position: relative;
+            display: inline-block;
+            padding-bottom: 10px;
+        }
+        
+        .menu-title:after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 60px;
+            height: 3px;
+            background: #e65100;
+        }
+        
+        .category-section {
+            margin-bottom: 40px;
+        }
+        
+        .category-title {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: #e65100;
+            border-bottom: 2px solid #e65100;
+            padding-bottom: 10px;
+        }
+        
+        .menu-card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            overflow: hidden;
+            transition: transform 0.3s;
+        }
+        
+        .menu-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .menu-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+        }
+        
+        .menu-content {
+            padding: 20px;
+        }
+        
+        .menu-item-name {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        
+        .menu-item-description {
+            color: #666;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        
+        .menu-item-price {
+            font-size: 20px;
+            font-weight: bold;
+            color: #e65100;
+            margin-bottom: 15px;
+        }
+        
+        .quantity-selector {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            justify-content: center;
+        }
+        
+        .quantity-btn {
+            width: 30px;
+            height: 30px;
+            border: 1px solid #ddd;
+            background: #f8f9fa;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .quantity-input {
+            width: 50px;
+            height: 30px;
+            text-align: center;
+            border: 1px solid #ddd;
+            margin: 0 5px;
+        }
+        
+        .add-to-cart-btn {
+            background: #e65100;
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            width: 100%;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .add-to-cart-btn:hover {
+            background: #bf360c;
+        }
+        
+        footer {
+            background: #333;
+            color: white;
+            padding: 40px 50px;
+            text-align: center;
+            margin-top: 50px;
+        }
+
+        .footer-content {
+            display: flex;
+            justify-content: space-between;
+            max-width: 1200px;
+            margin: 0 auto;
+            flex-wrap: wrap;
+        }
+
+        .footer-section {
+            flex: 1;
+            text-align: left;
+            padding: 0 20px;
+        }
+        
+        .footer-section h3 {
+            font-size: 20px;
+            margin-bottom: 20px;
+            color: #e65100;
+        }
+
+        .footer-section p, .footer-section a {
+            color: #ccc;
+            margin-bottom: 10px;
+            display: block;
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        .footer-section a:hover {
+            color: #e65100;
+        }
+        
+        .social-icons {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+        }
+        
+        .social-icons a {
+            font-size: 20px;
+        }
+        
+        .copyright {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #555;
+        }
+        
+        @media (max-width: 900px) {
+            header {
+                padding: 15px 20px;
+                flex-direction: column;
+            }
+            
+            header nav {
+                margin-top: 15px;
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            
+            header nav a {
+                margin: 5px 10px;
+            }
+            
+            .menu-container {
+                padding: 0 15px;
+            }
+            
+            .footer-content {
+                flex-direction: column;
+                gap: 30px;
+            }
+            
+            .footer-section {
+                text-align: center;
+            }
+        }
     </style>
 </head>
 <body>
-    <div class="container-fluid">
-        <div class="row">
-            <!-- Sidebar -->
-            <div class="col-md-2 sidebar">
-                <div class="p-3"><h4>WhisperBite Admin</h4><hr></div>
-                <nav class="nav flex-column">
-                    <a class="nav-link" href="index.php"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
-                    <a class="nav-link" href="orders.php"><i class="fas fa-shopping-cart"></i> Orders</a>
-                    <a class="nav-link active" href="menu.php"><i class="fas fa-utensils"></i> Menu Items</a>
-                    <a class="nav-link" href="users.php"><i class="fas fa-users"></i> Users</a>
-                    <a class="nav-link" href="logout.php"><i class="fas fa-sign-out-alt"></i> Logout</a>
-                </nav>
-            </div>
-
-            <!-- Main Content -->
-            <div class="col-md-10 main-content">
-                <h1>Manage Menu Items</h1>
-                
-                <!-- Add New Item Form -->
-                <div class="card mt-4">
-                    <div class="card-header">
-                        <h5 class="mb-0">Add New Menu Item</h5>
-                    </div>
-                    <div class="card-body">
-                        <form method="POST">
-                            <div class="row">
-                                <div class="col-md-4">
-                                    <input type="text" name="name" class="form-control" placeholder="Item Name" required>
+    <!-- Header -->
+    <header>
+        <div class="logo">WhisperBite - Asian Culinary Mastery</div>
+        <nav>
+            <a href="index.php">Home</a>
+            <a href="aboutus.php">About Us</a>
+            <a href="menu.php">Menu</a>
+            <a href="wishlist.php">Wishlist</a>
+            <a href="cart.php">Cart 🛒 <span id="cart-count" class="cart-count"><?php echo $total_items; ?></span></a>
+            <?php if(isset($_SESSION['user_id'])): ?>
+                <a href="logout.php">LogOut 👤</a>
+            <?php else: ?>
+                <a href="login.php">Login 👤</a>
+            <?php endif; ?>
+        </nav>
+    </header>
+    
+    <div class="menu-container">
+        <h1 class="menu-title">Our Menu</h1>
+        
+        <?php
+        // Group items by category
+        $categories = [];
+        foreach ($menu_items as $item) {
+            $categories[$item['category']][] = $item;
+        }
+        
+        // Display items by category
+        foreach ($categories as $category => $items):
+        ?>
+        <div class="category-section">
+            <h2 class="category-title"><?php echo ucfirst($category); ?> Cuisine</h2>
+            <div class="row">
+                <?php foreach ($items as $item): ?>
+                <div class="col-md-4 mb-4">
+                    <div class="menu-card">
+                        <img src="<?php echo htmlspecialchars($item['image']); ?>" alt="<?php echo htmlspecialchars($item['name']); ?>" class="menu-image">
+                        <div class="menu-content">
+                            <h3 class="menu-item-name"><?php echo htmlspecialchars($item['name']); ?></h3>
+                            <p class="menu-item-description"><?php echo htmlspecialchars($item['description']); ?></p>
+                            <div class="menu-item-price">NPR <?php echo number_format($item['price'], 2); ?></div>
+                            
+                            <form method="POST" class="add-to-cart-form">
+                                <input type="hidden" name="item_id" value="<?php echo $item['id']; ?>">
+                                <input type="hidden" name="item_name" value="<?php echo htmlspecialchars($item['name']); ?>">
+                                <input type="hidden" name="item_price" value="<?php echo $item['price']; ?>">
+                                <input type="hidden" name="item_image" value="<?php echo htmlspecialchars($item['image']); ?>">
+                                <div class="quantity-selector">
+                                    <button type="button" class="quantity-btn minus">-</button>
+                                    <input type="number" name="quantity" class="quantity-input" value="1" min="1" max="10">
+                                    <button type="button" class="quantity-btn plus">+</button>
                                 </div>
-                                <div class="col-md-3">
-                                    <input type="number" name="price" class="form-control" placeholder="Price" step="0.01" required>
-                                </div>
-                                <div class="col-md-3">
-                                    <select name="category" class="form-control" required>
-                                        <option value="">Select Category</option>
-                                        <option value="nepali">Nepali</option>
-                                        <option value="chinese">Chinese</option>
-                                        <option value="japanese">Japanese</option>
-                                        <option value="korean">Korean</option>
-                                        <option value="drinks">Drinks</option>
-                                    </select>
-                                </div>
-                                <div class="col-md-2">
-                                    <button type="submit" name="add_item" class="btn btn-primary w-100">Add Item</button>
-                                </div>
-                            </div>
-                            <div class="row mt-2">
-                                <div class="col-md-9">
-                                    <input type="text" name="description" class="form-control" placeholder="Description">
-                                </div>
-                                <div class="col-md-3">
-                                    <input type="text" name="image" class="form-control" placeholder="Image URL">
-                                </div>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-
-                <!-- Menu Items Table -->
-                <div class="card mt-4">
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-striped">
-                                <thead>
-                                    <tr>
-                                        <th>Image</th>
-                                        <th>Name</th>
-                                        <th>Description</th>
-                                        <th>Price</th>
-                                        <th>Category</th>
-                                        <th>Status</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <?php foreach ($menu_items as $item): ?>
-                                    <tr>
-                                        <td>
-                                            <img src="<?php echo htmlspecialchars($item['image']); ?>" alt="<?php echo htmlspecialchars($item['name']); ?>" class="item-image">
-                                        </td>
-                                        <td><?php echo htmlspecialchars($item['name']); ?></td>
-                                        <td><?php echo htmlspecialchars($item['description']); ?></td>
-                                        <td>NPR <?php echo number_format($item['price'], 2); ?></td>
-                                        <td><?php echo ucfirst($item['category']); ?></td>
-                                        <td>
-                                            <span class="badge bg-<?php echo $item['is_available'] ? 'success' : 'danger'; ?>">
-                                                <?php echo $item['is_available'] ? 'Available' : 'Unavailable'; ?>
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#editModal<?php echo $item['id']; ?>">Edit</button>
-                                            <form method="POST" class="d-inline">
-                                                <input type="hidden" name="id" value="<?php echo $item['id']; ?>">
-                                                <button type="submit" name="delete_item" class="btn btn-sm btn-danger" onclick="return confirm('Delete this item?')">Delete</button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
+                                <button type="submit" class="add-to-cart-btn">
+                                    Add to Cart
+                                </button>
+                            </form>
                         </div>
                     </div>
                 </div>
+                <?php endforeach; ?>
             </div>
         </div>
+        <?php endforeach; ?>
     </div>
-
-    <!-- Edit Modals -->
-    <?php foreach ($menu_items as $item): ?>
-    <div class="modal fade" id="editModal<?php echo $item['id']; ?>" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <form method="POST">
-                    <input type="hidden" name="id" value="<?php echo $item['id']; ?>">
-                    <div class="modal-header">
-                        <h5 class="modal-title">Edit Menu Item</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body">
-                        <div class="mb-3">
-                            <label>Name</label>
-                            <input type="text" name="name" class="form-control" value="<?php echo htmlspecialchars($item['name']); ?>" required>
-                        </div>
-                        <div class="mb-3">
-                            <label>Description</label>
-                            <textarea name="description" class="form-control"><?php echo htmlspecialchars($item['description']); ?></textarea>
-                        </div>
-                        <div class="mb-3">
-                            <label>Price</label>
-                            <input type="number" name="price" class="form-control" value="<?php echo $item['price']; ?>" step="0.01" required>
-                        </div>
-                        <div class="mb-3">
-                            <label>Category</label>
-                            <select name="category" class="form-control" required>
-                                <option value="nepali" <?php echo $item['category'] === 'nepali' ? 'selected' : ''; ?>>Nepali</option>
-                                <option value="chinese" <?php echo $item['category'] === 'chinese' ? 'selected' : ''; ?>>Chinese</option>
-                                <option value="japanese" <?php echo $item['category'] === 'japanese' ? 'selected' : ''; ?>>Japanese</option>
-                                <option value="korean" <?php echo $item['category'] === 'korean' ? 'selected' : ''; ?>>Korean</option>
-                                <option value="drinks" <?php echo $item['category'] === 'drinks' ? 'selected' : ''; ?>>Drinks</option>
-                            </select>
-                        </div>
-                        <div class="mb-3">
-                            <label>Image URL</label>
-                            <input type="text" name="image" class="form-control" value="<?php echo htmlspecialchars($item['image']); ?>">
-                        </div>
-                        <div class="form-check">
-                            <input type="checkbox" name="is_available" class="form-check-input" id="available<?php echo $item['id']; ?>" <?php echo $item['is_available'] ? 'checked' : ''; ?>>
-                            <label class="form-check-label" for="available<?php echo $item['id']; ?>">Available</label>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" name="update_item" class="btn btn-primary">Update</button>
-                    </div>
-                </form>
+    
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>WhisperBite - Asian Culinary Mastery</h3>
+                <p>Flavors That Speak in Silence</p>
+                <p>Asian Culinary Mastery, Delivered with Grace</p>
+            </div>
+            <div class="footer-section">
+                <h3>Quick Links</h3>
+                <a href="index.php">Home</a>
+                <a href="aboutus.php">About Us</a>
+                <a href="menu.php">Menu</a>
+            </div>
+            <div class="footer-section">
+                <h3>Contact Us</h3>
+                <p><i class="fas fa-map-marker-alt"></i> Bhaktapur, Nepal</p>
+                <p><i class="fas fa-phone"></i> (+977) 9810000045</p>
+                <p><i class="fas fa-envelope"></i> info@whisperbite.com</p>
+                <div class="social-icons">
+                    <a href="#"><i class="fab fa-facebook"></i></a>
+                    <a href="#"><i class="fab fa-instagram"></i></a>
+                    <a href="#"><i class="fab fa-twitter"></i></a>
+                    <a href="#"><i class="fab fa-pinterest"></i></a>
+                </div>
             </div>
         </div>
-    </div>
-    <?php endforeach; ?>
-
+        <div class="copyright">
+            <p>&copy; 2025 WhisperBite. All rights reserved.</p>
+        </div>
+    </footer>
+    
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+      <script>
+        // Cart functionality
+        let cartCount = 0;
+        const cartCountElement = document.querySelector('.cart-count');
+        const addToCartButton = document.getElementById('add-to-cart');
+        const toast = document.getElementById('toast');
+        
+        // Add to cart button click handler
+        addToCartButton.addEventListener('click', function() {
+            cartCount++;
+            cartCountElement.textContent = cartCount;
+            
+            // Show toast notification
+            toast.classList.add('show');
+            setTimeout(function() {
+                toast.classList.remove('show');
+            }, 3000);
+            
+            // Store cart count in localStorage to persist across pages
+            localStorage.setItem('cartCount', cartCount);
+        });
+        
+        // Load cart count from localStorage on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedCartCount = localStorage.getItem('cartCount');
+            if (savedCartCount) {
+                cartCount = parseInt(savedCartCount);
+                cartCountElement.textContent = cartCount;
+            }
+        });
+    </script>
 </body>
 </html>
