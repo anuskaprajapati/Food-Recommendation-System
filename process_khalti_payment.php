@@ -68,6 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($pdo)) {
             $pdo->rollBack();
         }
+        
         echo json_encode([
             'success' => false,
             'message' => 'Error processing order: ' . $e->getMessage()
