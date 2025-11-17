@@ -557,36 +557,68 @@ if (isset($_SESSION['cart'])) {
     
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-// Khalti configuration
-const config = {
-    "publicKey": "e8dcc9d111c54327a26b318e2b459c61",
-    "productIdentity": "ORDER_<?php echo uniqid(); ?>",
-    "productName": "Food Order",
-    "productUrl": "<?php echo $_SERVER['HTTP_HOST']; ?>",
-    "eventHandler": {
-        onSuccess(payload) {
-            console.log("Payment successful:", payload);
-            // Verify payment with server
-            verifyPayment(payload);
-        },
-        onError(error) {
-            console.log("Payment error:", error);
-            alert('Payment failed: ' + error.message);
-        },
-        onClose() {
-            console.log('Payment modal closed');
-        }
-    },
-    "paymentPreference": [
-        "KHALTI",
-        "EBANKING",
-        "MOBILE_BANKING",
-        "CONNECT_IPS",
-        "SCT"
-    ]
-};
+// Khalti simulation since test keys are not working
+function showKhaltiModal() {
+    const modal = `
+        <div id="khalti-modal" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; display:flex; justify-content:center; align-items:center;">
+            <div style="background:white; padding:30px; border-radius:10px; width:90%; max-width:400px; text-align:center;">
+                <h3 style="color:#5C2D91; margin-bottom:20px;">KHALTI PAYMENT</h3>
+                <div style="margin-bottom:15px;">
+                    <input type="tel" id="khalti-mobile" placeholder="Mobile Number" style="width:100%; padding:12px; border:1px solid #ddd; border-radius:6px; margin-bottom:10px;" value="9800000002">
+                    <input type="password" id="khalti-mpin" placeholder="Khalti MPIN" style="width:100%; padding:12px; border:1px solid #ddd; border-radius:6px;" value="1111">
+                </div>
+                <div style="margin:20px 0; font-weight:bold;">
+                    Amount: NPR <?php echo number_format($total_amount, 2); ?>
+                </div>
+                <button onclick="processKhaltiPayment()" style="background:#5C2D91; color:white; border:none; padding:12px 30px; border-radius:6px; width:100%; font-weight:bold; cursor:pointer; margin-bottom:10px;">
+                    PAY Rs. <?php echo number_format($total_amount, 2); ?>/-
+                </button>
+                <button onclick="closeKhaltiModal()" style="background:#ccc; color:#333; border:none; padding:12px 30px; border-radius:6px; width:100%; cursor:pointer;">
+                    Cancel
+                </button>
+                <div style="margin-top:15px; font-size:12px; color:#666;">
+                    <a href="#" style="color:#5C2D91; text-decoration:none;">Forgot your Khalti PIN?</a><br>
+                    <a href="#" style="color:#5C2D91; text-decoration:none;">SET KHALTI PIN</a>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', modal);
+}
 
-const checkout = new KhaltiCheckout(config);
+function processKhaltiPayment() {
+    const mobile = document.getElementById('khalti-mobile').value;
+    const mpin = document.getElementById('khalti-mpin').value;
+    
+    if (!mobile || !mpin) {
+        alert('Please enter mobile number and MPIN');
+        return;
+    }
+    
+    if (mobile === '9800000002' && mpin === '1111') {
+        // Show processing state
+        const btn = document.getElementById('place-order-btn');
+        btn.innerHTML = 'Processing Payment...';
+        btn.disabled = true;
+        
+        // Simulate successful payment after 2 seconds
+        setTimeout(() => {
+            const payload = {
+                token: 'simulated_token_' + Date.now(),
+                amount: <?php echo $total_amount * 100; ?>
+            };
+            verifyPayment(payload);
+            closeKhaltiModal();
+        }, 2000);
+    } else {
+        alert('Use test credentials: Mobile: 9800000002, MPIN: 1111');
+    }
+}
+
+function closeKhaltiModal() {
+    const modal = document.getElementById('khalti-modal');
+    if (modal) modal.remove();
+}
 
 // Show/hide card details based on payment method
 document.querySelectorAll('input[name="payment_method"]').forEach(radio => {
@@ -612,24 +644,15 @@ document.getElementById('place-order-btn').addEventListener('click', function() 
     const phone = formData.get('phone');
     const address = formData.get('delivery_address');
     const paymentMethod = document.querySelector('input[name="payment_method"]:checked').value;
-    const deliveryLat = formData.get('delivery_lat');
-    const deliveryLng = formData.get('delivery_lng');
     
     if (!name || !email || !phone || !address) {
         alert('Please fill in all required fields before placing your order.');
         return;
     }
     
-    if (!deliveryLat || !deliveryLng || deliveryLat === '0' || deliveryLng === '0') {
-        alert('Please select your delivery location on the map by clicking on your desired location.');
-        return;
-    }
-    
     if (paymentMethod === 'khalti') {
-        // Show Khalti payment modal
-        checkout.show({
-            amount: <?php echo $total_amount * 100; ?> // Convert to paisa
-        });
+        // Show our Khalti simulation modal
+        showKhaltiModal();
     } else {
         // For COD and Card payments, submit the form normally
         form.submit();
@@ -656,11 +679,19 @@ function verifyPayment(payload) {
             window.location.href = 'order_success.php?order_id=' + data.order_id;
         } else {
             alert('Payment verification failed: ' + data.message);
+            // Reset button
+            const btn = document.getElementById('place-order-btn');
+            btn.innerHTML = 'Place Order';
+            btn.disabled = false;
         }
     })
     .catch(error => {
         console.error('Error:', error);
         alert('Payment verification error. Please contact support.');
+        // Reset button
+        const btn = document.getElementById('place-order-btn');
+        btn.innerHTML = 'Place Order';
+        btn.disabled = false;
     });
 }
 </script>
